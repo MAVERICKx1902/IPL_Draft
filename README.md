@@ -16,10 +16,14 @@ IPL results from https://cricsheet.org/downloads/ipl_json.zip by Cricsheet, lice
 
 Overall ratings are game estimates. The baseline uses the log of squad price plus capped status. Batting uses strike rate, runs per dismissal and sample size. Bowling uses economy, wickets relative to balls bowled and sample size. All-rounders blend the two, favouring their stronger discipline. Performance contributes up to 72 percent depending on samples. Kohli and Bumrah have fixed headline ratings. These scores are provisional and not official IPL ratings.
 
-A standard match offers 40 players with some guaranteed nominations. A server clock controls the auction. A passed or unaffordable lot may sell immediately. The supplementary round alternates when teams are tied and otherwise gives the shorter side priority. Finishing picks cost 30 lakh each. Use Lakh or Crore for jump bids. Switching converts the field, so 250 lakh becomes 2.50 crore. All bids use whole lakhs internally.
+A standard match offers 40 players with some guaranteed nominations. There is no auction timer: a lot closes once everyone except the top bidder has passed, and the host can close a stuck one. Up to 10 managers can join a room, with 20 lots each, followed by a knockout. The supplementary round alternates when teams are tied and otherwise gives the shorter side priority. Finishing picks cost 30 lakh each. Use Lakh or Crore for jump bids. Switching converts the field, so 250 lakh becomes 2.50 crore. All bids use whole lakhs internally.
 
 ## Match day
 
 The room host calls heads or tails. The toss winner chooses to bat or bowl. Coach AI chooses automatically when it wins. The simulation orders batters and picks five bowling options using roles and ratings. Each side bats for up to 120 legal deliveries, until 10 wickets fall or the chase succeeds. A tied game proceeds to a six-ball, two-wicket Super Over, repeated if necessary. The match is a simplified simulation using runs, wides and bowled dismissals. No fielding, no-balls, rain or tactical substitutions are modelled.
 
 The host can pause, step one ball, advance to the next over, change playback speed or skip the rest of the innings. Both managers can review batting and bowling scorecards and over history. New auction starts a rematch when both are ready.
+
+## Play with a friend online
+
+Run `npm start`, then in a second terminal run `cloudflared tunnel --url http://127.0.0.1:3187` and share the `trycloudflare.com` address it prints. Anyone with the address can open the game. Closing either terminal takes it offline.

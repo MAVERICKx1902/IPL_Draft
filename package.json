@@ -1,0 +1,7 @@
+{
+  "name": "ipl-draft",
+  "private": true,
+  "scripts": {
+    "start": "node game/server.js"
+  }
+}

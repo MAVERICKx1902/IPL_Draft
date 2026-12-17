@@ -2,18 +2,32 @@ const {randomInt}=require('node:crypto')
 const players=new Map(require('./players.json').map(p=>[p.id,p]))
 const batting=p=>p.ovr-({BOWL:29,AR:5,WK:0,BAT:0})[p.role]
 const bowling=p=>p.ovr-(p.role==='AR'?6:0)
+const side=(g,s)=>g.teams[g.match.pair[s]]
+// Single elimination. With an odd count the team left over plays first in the next round.
 function toss(g){
- g.phase='toss'
- g.match={innings:[],speed:1,paused:false}
- for(const t of g.teams){
-  t.ready=false
-  t.order=t.xi.map(x=>players.get(x.id)).sort((a,b)=>batting(b)-batting(a)).map(p=>p.id)
+ if(!g.bracket){
+  const alive=g.teams.map((t,i)=>i)
+  for(let i=alive.length-1;i>0;i--){const j=randomInt(i+1);[alive[i],alive[j]]=[alive[j],alive[i]]}
+  g.bracket={alive,next:[]}
+  for(const t of g.teams){
+   t.ready=false
+   t.order=t.xi.map(x=>players.get(x.id)).sort((a,b)=>batting(b)-batting(a)).map(p=>p.id)
+  }
  }
+ const b=g.bracket,pair=b.alive.splice(0,2).sort((x,y)=>x-y)
+ g.phase='toss'
+ g.match={pair,final:!b.alive.length&&!b.next.length,innings:[],speed:1,paused:false,next:Date.now()+1500}
+}
+function advanceBracket(g){
+ const b=g.bracket
+ b.next.push(g.match.pair[g.match.victor])
+ if(b.alive.length<2){b.alive.push(...b.next);b.next=[]}
+ if(b.alive.length===1&&!b.next.length)g.champion=g.teams[b.alive[0]].name
 }
 function begin(g,side){
  const m=g.match,idx=m.innings.length
- const attack=g.teams[1-side].order.map(id=>players.get(id)).filter(p=>['AR','BOWL'].includes(p.role)).sort((a,b)=>bowling(b)-bowling(a)).slice(0,5)
- const bat=g.teams[side].order.map(id=>({id,r:0,b:0,fours:0,sixes:0,out:false}))
+ const attack=g.teams[m.pair[1-side]].order.map(id=>players.get(id)).filter(p=>['AR','BOWL'].includes(p.role)).sort((a,b)=>bowling(b)-bowling(a)).slice(0,5)
+ const bat=g.teams[m.pair[side]].order.map(id=>({id,r:0,b:0,fours:0,sixes:0,out:false}))
  const bowl=attack.map(p=>({id:p.id,b:0,r:0,w:0}))
  m.innings.push({side,bat,bowl,r:0,w:0,b:0,extra:0,pair:[0,1],over:[],history:[],limit:idx<2?120:6,target:idx%2?m.innings.at(-1).r+1:0})
  g.phase='match';m.next=Date.now()+1350
@@ -65,26 +79,36 @@ function ball(g,random=Math.random){
  const wickets=a.limit===6?2:10
  let n=m.victor===a.side?wickets-a.w:a.target-1-a.r
  m.margin=n+' '+(m.victor===a.side?'wicket':'run')+(n===1?'':'s')
- g.phase='result';m.paused=true
+ g.phase='result';m.paused=true;advanceBracket(g)
 }
 function tick(g){
  const m=g.match,now=Date.now()
- if(g.phase==='toss'&&g.bot&&m.winner===1&&now>=m.next)decision(g,randomInt(2)?'bat':'bowl')
+ if(g.phase==='toss'&&now>=m.next&&side(g,m.winner??0).ai)auto(g)
  if(g.phase!=='match'||m.paused)return
  for(let i=0;i<12&&g.phase==='match'&&now>=m.next;i++){
   m.next+=1200/m.speed;ball(g)
  }
 }
-function action(g,i,a){
+// Takes the pending toss step for an absent or AI manager.
+function auto(g){
  const m=g.match
+ if(m.winner===undefined)call(g,'heads')
+ else decision(g,randomInt(2)?'bat':'bowl')
+}
+function call(g,face){
+ const m=g.match
+ m.call=face;m.face=randomInt(2)?'heads':'tails';m.winner=Number(m.call!==m.face);m.next=Date.now()+3000
+}
+function action(g,i,a,host){
+ const m=g.match,s=m.pair.indexOf(i)
  if(g.phase==='toss'){
-  if(a.type==='call'&&i===0&&m.winner===undefined&&['heads','tails'].includes(a.face)){
-   m.call=a.face;m.face=randomInt(2)?'heads':'tails';m.winner=Number(m.call!==m.face);m.next=Date.now()+3000;return
+  if(a.type==='call'&&s===0&&m.winner===undefined&&['heads','tails'].includes(a.face)){
+   call(g,a.face);return
   }
-  if(a.type==='choose'&&m.winner===i&&['bat','bowl'].includes(a.choice)){decision(g,a.choice);return}
+  if(a.type==='choose'&&m.winner===s&&['bat','bowl'].includes(a.choice)){decision(g,a.choice);return}
   throw Error('Waiting for the toss winner.')
  }
- if(g.phase!=='match'||i!==0)throw Error('The room host controls playback.')
+ if(g.phase!=='match'||i!==host)throw Error('The room host controls playback.')
  let inn=m.innings.at(-1)
  if(a.type==='pause')m.paused=!m.paused
  else if(a.type==='speed'&&[1,2,4].includes(a.speed))m.speed=a.speed
@@ -96,4 +120,4 @@ function action(g,i,a){
  }else throw Error('Invalid match action.')
  m.next=Date.now()+1200/m.speed
 }
-module.exports={toss,tick,action,ball}
+module.exports={toss,tick,action,auto,ball}
